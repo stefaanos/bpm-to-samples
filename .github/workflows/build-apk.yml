@@ -74,7 +74,3 @@ jobs:
           name: Android APK v1.0.${{ github.run_number }}
           body: "Officieel ondertekend Android installatiebestand (.apk) voor de BPM to Samples Calculator."
           files: bpm-to-samples-android.apk
-
-          name: Android APK v1.0.${{ github.run_number }}
-          body: "Officieel ondertekend Android installatiebestand (.apk) voor de BPM to Samples Calculator."
-          files: bpm-to-samples-android.apk
