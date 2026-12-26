@@ -37,11 +37,12 @@ jobs:
           npm install @tauri-apps/cli@^2
           npx tauri init --ci --app-name "BPM to Samples" --window-title "BPM to Samples" --frontend-dist "../dist" --dev-url "http://localhost:1420"
 
-      - name: Set Window Size and Icon
+      - name: Set Window Size, Build Config and Icon
         shell: pwsh
         run: |
           $conf = Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json
           $conf.identifier = "com.stefaanos.bpmtosamples"
+          $conf.build.beforeBuildCommand = ""
           $conf.app.windows[0].width = 480
           $conf.app.windows[0].height = 820
           $conf | ConvertTo-Json -Depth 10 | Set-Content src-tauri/tauri.conf.json
