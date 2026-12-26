@@ -54,7 +54,7 @@ jobs:
           path: bpm-to-samples-android.apk
 
       - name: Attach Android APK to GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: android-v1.0.${{ github.run_number }}
           name: Android APK v1.0.${{ github.run_number }}
