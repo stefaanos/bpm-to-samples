@@ -5,7 +5,7 @@ Sample-accurate BPM to Samples calculator for music producers (44.1kHz, 48kHz, 9
 
 A lightweight, offline-ready studio utility for music producers and audio engineers to calculate exact sample lengths from BPM, note values, and bar multipliers across **44.1 kHz**, **48 kHz**, and **96 kHz**.
 
-🔗 **Live Tool:** https://github.io
+🔗 **Live Tool:** [https://github.io](https://stefaanos.github.io/bpm-to-samples/)
 
 ## Why this tool exists
 Digital audio operates in discrete integer samples. At **44.1 kHz**, tempos like **120 BPM** (88,200 samples per bar), **140 BPM** (75,600), and **90 BPM** (117,600) divide into exact whole numbers—resulting in zero loop drift on hardware samplers and MPCs. 
