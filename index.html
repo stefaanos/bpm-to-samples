@@ -161,7 +161,7 @@
     border-radius: 14px;
     padding: 16px;
     text-align: center;
-    margin-top: 20px;
+    margin-top: 18px;
   }
   .result-label {
     font-size: 0.8rem;
@@ -170,10 +170,10 @@
     letter-spacing: 0.5px;
   }
   .result-value {
-    font-size: 2.3rem;
+    font-size: 2.25rem;
     font-weight: 800;
     color: var(--accent);
-    margin: 6px 0;
+    margin: 4px 0;
     font-variant-numeric: tabular-nums;
     word-break: break-all;
     user-select: text;
@@ -190,24 +190,40 @@
   .warn-tag {
     color: #f1c40f;
   }
-  .copy-btn {
-    width: 100%;
-    margin-top: 14px;
-    padding: 14px;
-    font-size: 1rem;
-    font-weight: 700;
-    color: #fff;
-    background: var(--accent);
-    border: none;
+  .adder-box {
+    background: #14161a;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-top: 12px;
+  }
+  .adder-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    align-items: end;
+  }
+  .end-display {
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 12px;
-    cursor: pointer;
-    transition: background 0.15s ease;
+    padding: 12px 14px;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--success);
+    font-variant-numeric: tabular-nums;
+    word-break: break-all;
+    user-select: text;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
   }
-  .copy-btn:active {
-    background: var(--accent-hover);
-  }
-  .copy-btn.copied {
-    background: var(--success);
+  .footer-note {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--muted);
+    line-height: 1.4;
   }
 </style>
 </head>
@@ -267,11 +283,25 @@
   </div>
 
   <div class="result-box">
-    <div class="result-label">Exact Sample Count (<span id="srLabel">44,100</span> Hz)</div>
+    <div class="result-label">Sample Length (<span id="srLabel">44,100</span> Hz)</div>
     <div class="result-value" id="sampleOutput">88,200</div>
     <div class="result-sub" id="statusText"><span class="exact-tag">● Exact integer (zero drift)</span></div>
-    <button class="copy-btn" id="copyBtn" type="button" onclick="copyResult()">Copy Sample Count</button>
   </div>
+
+  <div class="adder-box">
+    <div class="adder-grid">
+      <div>
+        <label for="startPoint">Start Point</label>
+        <input type="number" id="startPoint" value="0" min="0" step="1" inputmode="numeric" enterkeyhint="done" oninput="updateEndPoint()" onkeydown="handleEnter(event, this)">
+      </div>
+      <div>
+        <label>End Point</label>
+        <div class="end-display" id="endPointOutput">88,200</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">don't forget to add 1 when you extract or render the sample</div>
 </div>
 
 <script>
@@ -294,7 +324,7 @@
   })();
 
   let sampleRate = 44100;
-  let currentRawValue = "88200";
+  let currentLength = 88200;
 
   function handleEnter(event, el) {
     if (event.key === "Enter" || event.keyCode === 13) {
@@ -330,6 +360,18 @@
     calculate();
   }
 
+  function updateEndPoint() {
+    const endEl = document.getElementById("endPointOutput");
+    if (currentLength === null) {
+      endEl.textContent = "—";
+      return;
+    }
+    const startVal = parseInt(document.getElementById("startPoint").value, 10);
+    const safeStart = isNaN(startVal) || startVal < 0 ? 0 : startVal;
+    const endPoint = safeStart + currentLength;
+    endEl.textContent = endPoint.toLocaleString("en-US");
+  }
+
   function calculate() {
     const bpm = parseFloat(document.getElementById("bpm").value);
     const beatsPerUnit = parseFloat(document.getElementById("noteValue").value);
@@ -340,7 +382,8 @@
     if (!bpm || bpm <= 0 || !mult || mult <= 0) {
       outputEl.textContent = "—";
       statusEl.textContent = "Enter a valid number";
-      currentRawValue = "";
+      currentLength = null;
+      updateEndPoint();
       return;
     }
 
@@ -349,7 +392,7 @@
     const roundedSamples = Math.round(exactSamples);
     const diff = Math.abs(exactSamples - roundedSamples);
 
-    currentRawValue = String(roundedSamples);
+    currentLength = roundedSamples;
     outputEl.textContent = roundedSamples.toLocaleString("en-US");
 
     if (diff < 1e-6) {
@@ -357,35 +400,8 @@
     } else {
       statusEl.innerHTML = '<span class="warn-tag">● Rounded (exact: ' + exactSamples.toFixed(2) + ')</span>';
     }
-  }
 
-  function copyResult() {
-    if (!currentRawValue) return;
-    const btn = document.getElementById("copyBtn");
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(currentRawValue).then(showCopied).catch(fallbackCopy);
-    } else {
-      fallbackCopy();
-    }
-
-    function fallbackCopy() {
-      const temp = document.createElement("textarea");
-      temp.value = currentRawValue;
-      document.body.appendChild(temp);
-      temp.select();
-      document.execCommand("copy");
-      document.body.removeChild(temp);
-      showCopied();
-    }
-
-    function showCopied() {
-      btn.textContent = "Copied: " + currentRawValue;
-      btn.classList.add("copied");
-      setTimeout(() => {
-        btn.textContent = "Copy Sample Count";
-        btn.classList.remove("copied");
-      }, 1500);
-    }
+    updateEndPoint();
   }
 
   calculate();
