@@ -31,15 +31,17 @@ jobs:
 
       - name: Prepare web assets
         run: |
-          mkdir -p www
+          mkdir -p www assets
           cp index.html www/
+          cp icon.png assets/icon.png
 
       - name: Initialize Capacitor and Android project
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/assets
           npx cap init "BPM to Samples" "com.stefaanos.bpmtosamples" --web-dir www
           npx cap add android
+          npx capacitor-assets generate --android
           npx cap sync
 
       - name: Build Unsigned Release APK
@@ -72,5 +74,5 @@ jobs:
         with:
           tag_name: android-v1.0.${{ github.run_number }}
           name: Android APK v1.0.${{ github.run_number }}
-          body: "Officieel ondertekend Android installatiebestand (.apk) voor de BPM to Samples Calculator."
+          body: "Officieel ondertekend Android installatiebestand (.apk) met eigen app-icoon voor de BPM to Samples Calculator."
           files: bpm-to-samples-android.apk
