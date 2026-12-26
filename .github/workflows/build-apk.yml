@@ -1,9 +1,11 @@
-name: Build Android APK
+name: Build Signed Android APK
 
 on:
   push:
     branches:
       - android-build
+    paths-ignore:
+      - '.github/workflows/generate-keystore.yml'
 
 permissions:
   contents: write
@@ -40,17 +42,29 @@ jobs:
           npx cap add android
           npx cap sync
 
-      - name: Build Debug APK
+      - name: Build Unsigned Release APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../bpm-to-samples-android.apk
+          ./gradlew assembleRelease
 
-      - name: Upload APK as Build Artifact
+      - name: Sign Release APK
+        uses: r0adkll/sign-android-release@v1
+        with:
+          releaseDirectory: android/app/build/outputs/apk/release
+          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
+          alias: ${{ secrets.KEY_ALIAS }}
+          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
+          keyPassword: ${{ secrets.KEY_PASSWORD }}
+
+      - name: Rename Signed APK
+        run: |
+          cp android/app/build/outputs/apk/release/*-signed.apk bpm-to-samples-android.apk
+
+      - name: Upload Signed APK as Artifact
         uses: actions/upload-artifact@v6
         with:
-          name: bpm-to-samples-android-apk
+          name: bpm-to-samples-android-signed
           path: bpm-to-samples-android.apk
 
       - name: Attach Android APK to GitHub Release
@@ -58,5 +72,5 @@ jobs:
         with:
           tag_name: android-v1.0.${{ github.run_number }}
           name: Android APK v1.0.${{ github.run_number }}
-          body: "Android installatiebestand (.apk) voor de BPM to Samples Calculator."
+          body: "Officieel ondertekend Android installatiebestand (.apk) voor de BPM to Samples Calculator."
           files: bpm-to-samples-android.apk
