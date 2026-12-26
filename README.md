@@ -1,5 +1,5 @@
 # bpm-to-samples
-Sample-accurate BPM to Samples calculator for music producers (44.1kHz, 48kHz, 96kHz) — built to prevent loop drift and off-by-one export bugs in MPC &amp; DAWs.
+Sample-accurate BPM to Samples calculator for music producers (44.1kHz, 48kHz, 96kHz) — built to prevent loop drift and off-by-one export bugs in MPC &amp; DAWs. and to quickly calculate the perfect sample lenght in profesional samplers
 
 # BPM → Samples Calculator
 
