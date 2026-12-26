@@ -1,0 +1,70 @@
+name: Build Windows App
+
+on:
+  push:
+    branches:
+      - windows-build
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Prepare web assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist
+          Copy-Item index.html dist/index.html
+
+      - name: Initialize Tauri project
+        shell: pwsh
+        run: |
+          npm init -y
+          npm install @tauri-apps/cli@^2
+          npx tauri init --ci --app-name "BPM to Samples" --window-title "BPM to Samples" --frontend-dist "../dist" --dev-url "../dist"
+
+      - name: Set Window Size and Icon
+        shell: pwsh
+        run: |
+          $conf = Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json
+          $conf.identifier = "com.stefaanos.bpmtosamples"
+          $conf.app.windows[0].width = 480
+          $conf.app.windows[0].height = 820
+          $conf | ConvertTo-Json -Depth 10 | Set-Content src-tauri/tauri.conf.json
+          if (Test-Path "icon.png") {
+            npx tauri icon icon.png
+          }
+
+      - name: Build Windows Executable
+        shell: pwsh
+        run: |
+          npx tauri build --no-bundle
+          Copy-Item src-tauri/target/release/app.exe bpm-to-samples-windows.exe
+
+      - name: Upload Windows EXE as Artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: bpm-to-samples-windows-exe
+          path: bpm-to-samples-windows.exe
+
+      - name: Attach Windows EXE to GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: windows-v1.0.${{ github.run_number }}
+          name: Windows App v1.0.${{ github.run_number }}
+          body: "Standalone Windows applicatie (.exe) voor de BPM to Samples Calculator."
+          files: bpm-to-samples-windows.exe
