@@ -1,21 +1,36 @@
 name: build
 on:
   push: { branches: [main, mpc-build], tags: ['v*'] }
+  release: { types: [published] }
   pull_request:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency: build-${{ github.event.release.tag_name || github.ref_name }}
 jobs:
   build:
     runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.event.release.tag_name || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || '' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Tag must match VERSION
+        if: env.TAG != ''
+        run: test "$TAG" = "v$(cat VERSION)"
       - run: sudo apt-get update && sudo apt-get install -y qemu-user
       - run: pip install ziglang==0.13.0 pillow
       - run: sh build.sh
       - run: sh test.sh
       - uses: actions/upload-artifact@v4
-        with: { name: launcher, path: dist/*.zip }
-      - if: startsWith(github.ref, 'refs/tags/v')
-        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --generate-notes
+        with:
+          name: launcher
+          path: |
+            dist/*.zip
+            dist/catalog-entry.json
+      - name: Attach to the release
+        if: env.TAG != ''
         env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --generate-notes
+          # never replace a published zip: the catalog pins its sha256
+          gh release view "$TAG" --json assets -q '.assets[].name' | grep -q "mpc.zip" || gh release upload "$TAG" dist/*.zip dist/catalog-entry.json

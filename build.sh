@@ -2,6 +2,7 @@
 # Static musl binaries for both CPUs. Needs: pip install ziglang pillow
 set -eu
 cd "$(dirname "$0")"
+V=$(cat VERSION)
 rm -rf dist; A=dist/bpm-samples; mkdir -p $A/bin/armv7 $A/bin/aarch64
 CC="python3 -m ziglang cc -std=gnu11 -O2 -static -s -Wall -Wno-deprecated-non-prototype -Isrc src/app.c"
 $CC -target arm-linux-musleabihf -mcpu=cortex_a17 -o $A/bin/armv7/bpm-samples
@@ -16,4 +17,5 @@ import os
 if os.path.exists("icon.png"): im = Image.open("icon.png").convert("RGBA").resize((128, 128), Image.LANCZOS)
 im.save("dist/bpm-samples/button.png")
 P
-(cd dist && python3 -m zipfile -c bpm-samples-launcher.zip bpm-samples/)
+(cd dist && python3 -m zipfile -c bpm-samples-$V-mpc.zip bpm-samples/)
+python3 tools/catalog_entry.py dist/bpm-samples-$V-mpc.zip "$V"
