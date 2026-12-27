@@ -1,0 +1,21 @@
+name: build
+on:
+  push: { branches: [main, mpc-build], tags: ['v*'] }
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y qemu-user
+      - run: pip install ziglang==0.13.0 pillow
+      - run: sh build.sh
+      - run: sh test.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: launcher, path: dist/*.zip }
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --generate-notes
+        env: { GH_TOKEN: '${{ github.token }}' }
