@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <errno.h>
 #include <signal.h>
 #include <time.h>
 #include <utime.h>
@@ -142,8 +143,11 @@ static void tap(int x, int y) {
 /* ---- overlay: we are only a client of Plugin Manager 3.0's display add-in inside MPC. MPC is never stopped.
  * DIR/open = "show" heartbeat, DIR/frame.png = our picture, DIR/input.sock = touches and data wheel from the add-in. ---- */
 static const char *dir = "/run/openmpc-page";
+/* stderr goes to log.txt (run.sh); every step says its source line */
+#define LOG(...) do { struct timespec t_; clock_gettime(CLOCK_MONOTONIC, &t_); fprintf(stderr, "[%ld.%03ld app.c:%d] ", (long)t_.tv_sec, t_.tv_nsec / 1000000, __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); fflush(stderr); } while (0)
 static volatile sig_atomic_t stop;
-static void on_signal(int s) { (void)s; stop = 1; }
+static volatile sig_atomic_t signo;
+static void on_signal(int s) { signo = s; stop = 1; }
 static const char *in_dir(const char *name) { static char p[4][160]; static int i; i = (i + 1) & 3; snprintf(p[i], sizeof p[i], "%s/%s", dir, name); return p[i]; }
 static void be32(unsigned char *p, uint32_t v) { p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v; }
 /* Uncompressed PNG, the exact shape the add-in reads (it ignores checksums). Written aside, then renamed. */
@@ -159,54 +163,82 @@ static void present(void) {
         *o++ = at + k == raw; *o++ = k; *o++ = k >> 8; *o++ = ~k; *o++ = ~k >> 8; memcpy(o, px + at, k); o += k; at += k; }
     memcpy(b + len - 8, "IEND", 4);
     FILE *f = fopen(in_dir("frame.tmp"), "wb");
-    if (f) { int ok = fwrite(b, 1, len, f) == len; ok &= !fclose(f); if (ok) rename(in_dir("frame.tmp"), in_dir("frame.png")); }
+    if (f) { int ok = fwrite(b, 1, len, f) == len; ok &= !fclose(f); if (!ok || rename(in_dir("frame.tmp"), in_dir("frame.png"))) LOG("frame.png NOT written: %s", strerror(errno)); }
+    else LOG("cannot create frame.tmp: %s", strerror(errno));
     free(b); free(px);
 }
 static int addin_loaded(void) {   /* DIR/swap holds the pid of the MPC that has the add-in */
     if (getenv("BPM_NOCHECK")) return 1;
-    int pid = 0; char path[64], comm[16] = "";
-    FILE *f = fopen(in_dir("swap"), "r"); if (!f) return 0;
+    int pid = 0; char path[64], exe[256] = "";
+    FILE *f = fopen(in_dir("swap"), "r"); if (!f) { LOG("no %s/swap: %s", dir, strerror(errno)); return 0; }
     if (fscanf(f, "%d", &pid) != 1) pid = 0;
     fclose(f);
-    snprintf(path, sizeof path, "/proc/%d/comm", pid);
-    if ((f = fopen(path, "r"))) { if (!fgets(comm, sizeof comm, f)) comm[0] = 0; fclose(f); }
-    return !strcmp(comm, "MPC\n");
+    /* the program file, not the process name: MPC names its main thread "MPC 3 Main" */
+    snprintf(path, sizeof path, "/proc/%d/exe", pid);
+    if (readlink(path, exe, sizeof exe - 1) < 0) { LOG("cannot read %s: %s", path, strerror(errno)); return 0; }
+    LOG("add-in pid %d, program '%s'", pid, exe);
+    const char *base = strrchr(exe, '/'); base = base ? base + 1 : exe;
+    return !strcmp(base, "MPC") || !strcmp(base, "MPC (deleted)");
 }
 /* The Manager's own daemon owns input.sock: move it aside while we are open and put it back after. */
 static void restore(void) {
     unlink(in_dir("open")); unlink(in_dir("frame.png")); unlink(in_dir("frame.tmp"));
     if (!access(in_dir("input.sock.pm"), F_OK)) rename(in_dir("input.sock.pm"), in_dir("input.sock"));
 }
+/* The session is kept in /run (memory): it survives closing the app, not switching the MPC off. */
+static const char *state_file(void) { return getenv("BPM_DIR") ? in_dir("bpm.state") : "/run/bpm-samples.state"; }
+static void save(void) {
+    FILE *f = fopen(state_file(), "w");
+    if (!f) { LOG("cannot save settings: %s", strerror(errno)); return; }
+    fprintf(f, "%d %d %d %d %lld\n", rate, note, bpm10, mult, start);
+    fclose(f);
+}
+static void load(void) {
+    int r, n, b, m; long long st;
+    FILE *f = fopen(state_file(), "r"); if (!f) return;
+    if (fscanf(f, "%d %d %d %d %lld", &r, &n, &b, &m, &st) == 5 && r >= 0 && r < 3 && n >= 0 && n < 5 &&
+        b >= 200 && b <= 4000 && m >= 1 && m <= 512 && st >= 0 && st <= 999999999) {
+        rate = r; note = n; bpm10 = b; mult = m; start = st;
+        LOG("previous settings restored");
+    }
+    fclose(f);
+}
 static void wheel(int d);
 static int run(void) {
     if (getenv("BPM_DIR")) dir = getenv("BPM_DIR");
-    if (!addin_loaded()) { fputs("Plugin Manager display add-in not loaded in MPC; nothing changed\n", stderr); return 1; }
+    LOG("start v1.0.4, page dir %s", dir);
+    if (!addin_loaded()) { LOG("STOP: add-in not detected"); fputs("Plugin Manager display add-in not loaded in MPC; nothing changed\n", stderr); return 1; }
     int lock = open(in_dir("bpm.lock"), O_CREAT | O_RDWR, 0644);
-    if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) return 0;   /* already open */
+    if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) { LOG("STOP: lock failed or already open: %s", strerror(errno)); return 0; }   /* already open */
     restore();                                                /* leftovers of a killed run */
     signal(SIGTERM, on_signal); signal(SIGINT, on_signal);
-    rename(in_dir("input.sock"), in_dir("input.sock.pm"));
+    if (rename(in_dir("input.sock"), in_dir("input.sock.pm"))) LOG("no Manager socket moved: %s", strerror(errno)); else LOG("Manager socket moved aside");
     struct sockaddr_un a = {.sun_family = AF_UNIX};
     snprintf(a.sun_path, sizeof a.sun_path, "%s", in_dir("input.sock"));
     int s = socket(AF_UNIX, SOCK_DGRAM, 0);
-    if (s < 0 || bind(s, (struct sockaddr *)&a, sizeof a)) { perror("socket"); restore(); return 1; }
-    draw(); present();
-    close(open(in_dir("open"), O_CREAT | O_WRONLY, 0644));
+    if (s < 0 || bind(s, (struct sockaddr *)&a, sizeof a)) { LOG("STOP: socket/bind: %s", strerror(errno)); restore(); return 1; }
+    LOG("socket bound, drawing");
+    load(); draw(); present();
+    int g = open(in_dir("open"), O_CREAT | O_WRONLY, 0644);
+    if (g < 0) LOG("cannot create gate: %s", strerror(errno)); else { close(g); LOG("gate created, page should be visible"); }
+    int msgs = 0;
     time_t used = time(NULL);
     while (!quit && !stop && time(NULL) - used < 600) {
         struct pollfd p = {s, POLLIN, 0};
         int got = poll(&p, 1, 200);
-        if (utime(in_dir("open"), NULL)) break;   /* the add-in removed it: its EXIT, or MENU/MAIN pressed */
+        if (utime(in_dir("open"), NULL)) { LOG("STOP: gate gone (%s): add-in EXIT or MENU/MAIN", strerror(errno)); break; }   /* the add-in removed it: its EXIT, or MENU/MAIN pressed */
         if (got <= 0) continue;
         char m[64]; int n = recv(s, m, sizeof m - 1, 0), x, y;
         if (n <= 0) continue;
         m[n] = 0;
-        if (!strcmp(m, "leave")) break;
+        if (msgs++ < 40) LOG("from add-in: '%s'", m);
+        if (!strcmp(m, "leave")) { LOG("STOP: add-in sent leave"); break; }
         if (sscanf(m, "down %d %d", &x, &y) == 2) tap(x, y);
         else if (sscanf(m, "wheel %d", &x) == 1 && !pad) wheel(x);
         else continue;
-        used = time(NULL); draw(); present();
+        used = time(NULL); save(); draw(); present();
     }
+    LOG("end: quit=%d signal=%d idle=%lds", quit, (int)signo, (long)(time(NULL) - used));
     close(s); unlink(a.sun_path); restore();
     return 0;
 }

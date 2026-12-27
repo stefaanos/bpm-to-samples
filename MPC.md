@@ -26,4 +26,4 @@ Volledig scherm over de MPC (geen klein zwevend venster). Sluiten: EXIT, of MENU
 - [ ] Sequencer blijft hoorbaar doorspelen bij openen, gebruiken en sluiten.
 - [ ] 120 / 44.1k / 1 Bar = 88200; Start 1000 geeft End 89200.
 - [ ] EXIT, MENU en datawiel werken; daarna opent Plugin Manager nog normaal.
-- Log: `/tmp/bpm-samples.log`. Beeld blijft hangen: uit- en aanzetten.
+- Log: `Launchers/bpm-samples/log.txt` (bij een alleen-lezen schijf: `/data/bpm-samples-log.txt`). Beeld blijft hangen: uit- en aanzetten.

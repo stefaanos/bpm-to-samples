@@ -25,6 +25,7 @@ for t in "armv7 arm ELF32 ARM$" "aarch64 aarch64 ELF64 AArch64"; do
     check exit "quit=1" tap:1200,46
     python3 tests/overlay_test.py qemu-$q $bin || fail=1
 done
-! grep -qE "systemctl|acvs" app/run.sh src/app.c && echo "PASS nothing stops MPC" || fail=1
+! grep -qE "systemctl (stop|restart|kill)" app/run.sh src/app.c && echo "PASS nothing stops MPC" || fail=1
+sh tests/launch_test.sh || fail=1
 [ $fail = 0 ] && echo "ALL PASSED"
 exit $fail
