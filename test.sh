@@ -27,5 +27,6 @@ for t in "armv7 arm ELF32 ARM$" "aarch64 aarch64 ELF64 AArch64"; do
 done
 ! grep -qE "systemctl (stop|restart|kill)" app/run.sh src/app.c && echo "PASS nothing stops MPC" || fail=1
 sh tests/launch_test.sh || fail=1
+python3 tests/package_test.py dist/bpm-samples-$(cat VERSION)-mpc.zip || fail=1
 [ $fail = 0 ] && echo "ALL PASSED"
 exit $fail

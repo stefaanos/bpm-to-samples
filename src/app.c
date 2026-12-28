@@ -206,7 +206,7 @@ static void load(void) {
 static void wheel(int d);
 static int run(void) {
     if (getenv("BPM_DIR")) dir = getenv("BPM_DIR");
-    LOG("start v1.0.4, page dir %s", dir);
+    LOG("start v1.0.5, page dir %s", dir);
     if (!addin_loaded()) { LOG("STOP: add-in not detected"); fputs("Plugin Manager display add-in not loaded in MPC; nothing changed\n", stderr); return 1; }
     int lock = open(in_dir("bpm.lock"), O_CREAT | O_RDWR, 0644);
     if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) { LOG("STOP: lock failed or already open: %s", strerror(errno)); return 0; }   /* already open */
