@@ -1,6 +1,6 @@
 # BPM Samples: MPC-launcherapp als overlay (MPC OS 3.11+, Gen1 en Gen2)
 
-De MPC-software blijft draaien; je project blijft open en speelt door. **Nog niet op echte hardware getest.**
+De MPC-software blijft draaien; je project blijft open en speelt door. Getest op een MPC One+ (Gen1) met Plugin Manager 3.0.1: openen, aanraken, rekenen en EXIT. **Nog niet getest op Gen2-hardware.**
 
 ## Vereist (eenmalig)
 Plugin Manager 3.0.1 van OpenMPC met zijn display-add-in: https://github.com/open-mpc/plugin-manager

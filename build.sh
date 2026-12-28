@@ -8,6 +8,7 @@ CC="python3 -m ziglang cc -std=gnu11 -O2 -static -s -Wall -Wno-deprecated-non-pr
 $CC -target arm-linux-musleabihf -mcpu=cortex_a17 -o $A/bin/armv7/bpm-samples
 $CC -target aarch64-linux-musl -o $A/bin/aarch64/bpm-samples
 cp app/launcher.json app/run.sh app/uninstall.sh src/LICENSE.openmpc $A/
+cp LICENSE $A/LICENSE
 chmod 755 $A/*.sh $A/bin/*/bpm-samples
 python3 - <<'P'
 from PIL import Image, ImageDraw
